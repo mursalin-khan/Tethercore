@@ -2,147 +2,404 @@
     "use strict";
 
     const SAVE_KEY = "tethercore_astrolabe_v1";
-    const ARENA_RADIUS = 920;
+    const canvas = document.getElementById("game-canvas");
+    const ctx = canvas.getContext("2d");
+    const $ = (id) => document.getElementById(id);
 
-    const SECTORS = [
-        "THE GILDED ASTROLABE",
-        "CHRONO-RING NEXUS",
-        "CELESTIAL PENDULUM",
-        "OBSIDIAN ECLIPTIC"
+    const CHASSIS = [
+        { id: "vanguardian", name: "VANGUARDIAN MK-I", desc: "Balanced all-around chassis.", perk: "+15% throw speed", cost: 0, hp: 5, shield: 3, speed: 360, range: 420, dash: 1.5 },
+        { id: "viper", name: "VIPER-STRAND", desc: "Fast with extended tether range.", perk: "+25% range", cost: 120, hp: 4, shield: 3, speed: 430, range: 520, dash: 1.1 },
+        { id: "titan", name: "AEGIS TITAN", desc: "Armored chassis with strong yanks.", perk: "+2 hull", cost: 260, hp: 7, shield: 4, speed: 315, range: 385, dash: 1.7 },
+        { id: "chrono", name: "CHRONO-WEAVER", desc: "Heavy crash damage specialist.", perk: "+30% crash damage", cost: 450, hp: 5, shield: 4, speed: 385, range: 440, dash: 1.3 }
+    ];
+    const UPGRADES = [
+        { id: "hull", name: "Extra Hull", desc: "+1 maximum hull", max: 4, cost: 45, scale: 1.65 },
+        { id: "aegis", name: "Stronger Aegis", desc: "+1 maximum shield", max: 3, cost: 55, scale: 1.75 },
+        { id: "tension", name: "Stronger Tether", desc: "+12% throw power", max: 5, cost: 40, scale: 1.6 },
+        { id: "phase", name: "Faster Engines", desc: "+8% movement", max: 4, cost: 50, scale: 1.6 }
+    ];
+    const QUESTS = [
+        { id: "enemy_hunter", name: "Orbital Hunter", desc: "Defeat 10 enemies", target: 10, reward: 30, stat: "defeats" },
+        { id: "tether_master", name: "Tether Master", desc: "Throw 5 enemies", target: 5, reward: 25, stat: "throws" },
+        { id: "astrolabe_scout", name: "Astrolabe Scout", desc: "Reach Wave 3", target: 3, reward: 50, stat: "wave" }
     ];
 
-    const state = {
-        mode: "loading",
-        stars: [],
-        sectorIndex: 0
-    };
+    function defaults() {
+        return {
+            starlight: 0, bestScore: 0, bestWave: 1, equipped: "vanguardian", unlocked: ["vanguardian"],
+            upgrades: { hull: 0, aegis: 0, tension: 0, phase: 0 },
+            quests: QUESTS.map(q => ({ id: q.id, progress: 0, claimed: false })),
+            settings: { audio: true, shake: true, particles: true }
+        };
+    }
+    function loadSave() {
+        try {
+            const saved = JSON.parse(localStorage.getItem(SAVE_KEY));
+            const base = defaults();
+            if (!saved) return base;
+            return {
+                ...base, ...saved, unlocked: Array.isArray(saved.unlocked) ? saved.unlocked : base.unlocked,
+                upgrades: { ...base.upgrades, ...saved.upgrades },
+                quests: QUESTS.map(q => {
+                    const savedQuest = Array.isArray(saved.quests) ? saved.quests.find(item => item.id === q.id) : null;
+                    return { ...base.quests.find(item => item.id === q.id), ...(savedQuest || {}) };
+                }),
+                settings: { ...base.settings, ...saved.settings }
+            };
+        } catch { return defaults(); }
+    }
+    let save = loadSave();
+    const persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch { } };
 
-    const canvas = document.getElementById("game-canvas");
-    const ctx = canvas ? canvas.getContext("2d") : null;
+    const dom = Object.fromEntries([
+        "screen-loading", "screen-menu", "screen-pause", "screen-settings", "screen-gameover", "hud",
+        "loading-bar", "menu-starlight", "menu-core-name", "menu-core-desc", "menu-core-perk", "menu-hero-stats",
+        "menu-best-score", "menu-best-wave", "chassis-list", "upgrades-list", "quests-list", "panel-chassis",
+        "panel-upgrades", "panel-quests", "tab-chassis", "tab-upgrades", "tab-quests", "hud-hp-pips", "hud-shield-pips",
+        "hud-dash-fill", "hud-wave", "hud-score", "hud-starlight", "hud-sector", "hud-banner", "hud-combo",
+        "btn-hud-pause", "btn-resume", "btn-pause-menu", "btn-gameover-menu", "btn-restart", "btn-play",
+        "btn-menu-settings", "btn-settings-back", "gameover-score", "gameover-wave", "setting-audio", "setting-shake", "setting-particles"
+    ].map(id => [id.replaceAll("-", "_"), $(id)]));
 
-    const dom = {
-        screenLoading: document.getElementById("screen-loading"),
-        loadingBar: document.getElementById("loading-bar"),
-        screenMenu: document.getElementById("screen-menu"),
-        screenPause: document.getElementById("screen-pause"),
-        screenGameover: document.getElementById("screen-gameover"),
-        screenSettings: document.getElementById("screen-settings"),
-        hud: document.getElementById("hud")
-    };
+    let mode = "loading";
+    let keys = {};
+    let pointer = { down: false, x: 0, y: 0 };
+    let last = performance.now();
+    let stars = [];
+    let run = null;
 
-    function setOverlay(screenEl, visible) {
-        if (!screenEl) return;
-
-        if (visible) {
-            screenEl.classList.remove("hidden");
-            requestAnimationFrame(() => screenEl.classList.add("active"));
-        } else {
-            screenEl.classList.remove("active");
-            screenEl.classList.add("hidden");
-        }
+    function activeChassis() { return CHASSIS.find(c => c.id === save.equipped) || CHASSIS[0]; }
+    function setOverlay(el, visible) {
+        if (!el) return;
+        el.classList.toggle("hidden", !visible);
+        el.classList.toggle("active", visible);
+    }
+    function showScreen(next) {
+        mode = next;
+        setOverlay(dom.screen_loading, next === "loading");
+        setOverlay(dom.screen_menu, next === "menu");
+        setOverlay(dom.screen_pause, next === "paused");
+        setOverlay(dom.screen_settings, next === "settings");
+        setOverlay(dom.screen_gameover, next === "gameover");
+        dom.hud.classList.toggle("hidden", next !== "playing" && next !== "paused");
     }
 
-    function showScreen(name) {
-        state.mode = name;
-
-        setOverlay(dom.screenLoading, name === "loading");
-        setOverlay(dom.screenMenu, name === "menu");
-        setOverlay(dom.screenPause, name === "paused");
-        setOverlay(dom.screenGameover, name === "gameover");
-        setOverlay(dom.screenSettings, name === "settings");
-
-        if (dom.hud) {
-            dom.hud.classList.toggle("hidden", name !== "playing" && name !== "paused");
-        }
-    }
-
-    function resizeCanvas() {
-        if (!canvas || !ctx) return;
-
+    function resize() {
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        canvas.width = Math.floor(window.innerWidth * dpr);
-        canvas.height = Math.floor(window.innerHeight * dpr);
+        canvas.width = Math.floor(innerWidth * dpr);
+        canvas.height = Math.floor(innerHeight * dpr);
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
-
     function initStars() {
-        state.stars = [];
+        stars = Array.from({ length: 160 }, () => ({ x: Math.random() * innerWidth, y: Math.random() * innerHeight, r: Math.random() * 1.5 + 0.4, a: Math.random() * 0.7 + 0.2 }));
+    }
 
-        for (let i = 0; i < 160; i++) {
-            state.stars.push({
-                x: (Math.random() - 0.5) * ARENA_RADIUS * 3.2,
-                y: (Math.random() - 0.5) * ARENA_RADIUS * 3.2,
-                r: 0.6 + Math.random() * 1.8,
-                alpha: 0.2 + Math.random() * 0.65,
-                parallax: 0.15 + Math.random() * 0.35
+    function stats() {
+        const c = activeChassis(), u = save.upgrades;
+        return {
+            hp: c.hp + u.hull, shield: c.shield + u.aegis, speed: c.speed * (1 + u.phase * .08),
+            dashCooldown: c.dash * (.9 ** u.phase), range: c.range * (c.id === "viper" ? 1.25 : 1), throwPower: 1 + u.tension * .12
+        };
+    }
+
+    function upgradeCost(upg, level) { return Math.round(upg.cost * upg.scale ** level); }
+
+    function renderMenu() {
+        const c = activeChassis(), s = stats();
+        dom.menu_starlight.textContent = save.starlight;
+        dom.menu_core_name.textContent = c.name;
+        dom.menu_core_desc.textContent = c.desc;
+        dom.menu_core_perk.textContent = c.perk;
+        dom.menu_best_score.textContent = save.bestScore.toLocaleString();
+        dom.menu_best_wave.textContent = `WAVE ${save.bestWave}`;
+        dom.menu_hero_stats.innerHTML = `<div class="stat-chip"><span>HULL</span><strong>${s.hp}</strong></div><div class="stat-chip"><span>AEGIS</span><strong>${s.shield}</strong></div><div class="stat-chip"><span>THRUST</span><strong>${Math.round(s.speed)}</strong></div><div class="stat-chip"><span>TETHER</span><strong>${Math.round(s.range)}m</strong></div>`;
+
+        dom.chassis_list.innerHTML = "";
+        CHASSIS.forEach(c => {
+            const unlocked = save.unlocked.includes(c.id), equipped = save.equipped === c.id;
+            const card = document.createElement("div");
+            card.className = `armory-card${equipped ? " equipped" : ""}`;
+            card.innerHTML = `<div class="armory-card-info"><h3>${c.name}</h3><p>${c.perk}</p></div><button class="btn ${equipped ? "secondary" : "primary"}">${equipped ? "EQUIPPED" : unlocked ? "EQUIP" : `UNLOCK · ${c.cost} ✦`}</button>`;
+            const button = card.querySelector("button");
+            button.disabled = !unlocked && save.starlight < c.cost;
+            button.addEventListener("click", () => {
+                if (!unlocked) { if (save.starlight < c.cost) return; save.starlight -= c.cost; save.unlocked.push(c.id); }
+                save.equipped = c.id; persist(); renderMenu();
             });
+            dom.chassis_list.appendChild(card);
+        });
+
+        dom.upgrades_list.innerHTML = "";
+        UPGRADES.forEach(u => {
+            const level = save.upgrades[u.id], maxed = level >= u.max, cost = upgradeCost(u, level);
+            const card = document.createElement("div");
+            card.className = "armory-card";
+            card.innerHTML = `<div class="armory-card-info"><h3>${u.name} <span class="mono">(${level}/${u.max})</span></h3><p>${u.desc}</p></div><button class="btn ${maxed ? "secondary" : "primary"}">${maxed ? "MAXED" : `BUY · ${cost} ✦`}</button>`;
+            const button = card.querySelector("button");
+            button.disabled = maxed || save.starlight < cost;
+            button.addEventListener("click", () => { if (save.starlight >= cost && !maxed) { save.starlight -= cost; save.upgrades[u.id]++; persist(); renderMenu(); } });
+            dom.upgrades_list.appendChild(card);
+        });
+
+        dom.quests_list.innerHTML = "";
+        QUESTS.forEach(quest => {
+            const savedQuest = save.quests.find(item => item.id === quest.id) || { progress: 0, claimed: false };
+            const progress = Math.min(savedQuest.progress, quest.target);
+            const complete = progress >= quest.target;
+            const card = document.createElement("div");
+            card.className = `armory-card quest-card${complete ? " complete" : ""}`;
+            card.innerHTML = `<div class="armory-card-info">
+                <h3>${quest.name}</h3>
+                <p>${quest.desc}</p>
+                <div class="quest-progress"><div class="quest-progress-fill" style="width:${progress / quest.target * 100}%"></div></div>
+                <p class="quest-count mono">${progress}/${quest.target} · ${quest.reward} ✦</p>
+            </div>
+            <button class="btn ${complete ? "primary" : "secondary"}" ${complete && !savedQuest.claimed ? "" : "disabled"}>
+                ${savedQuest.claimed ? "CLAIMED" : complete ? "CLAIM" : "IN PROGRESS"}
+            </button>`;
+            const button = card.querySelector("button");
+            button.addEventListener("click", () => {
+                if (!complete || savedQuest.claimed) return;
+                save.starlight += quest.reward;
+                savedQuest.claimed = true;
+                persist();
+                renderMenu();
+            });
+            dom.quests_list.appendChild(card);
+        });
+    }
+
+    function questProgress(id) {
+        return save.quests.find(item => item.id === id) || (save.quests.push({ id, progress: 0, claimed: false }), save.quests[save.quests.length - 1]);
+    }
+
+    function updateQuestProgress(stat, amount) {
+        let changed = false;
+        QUESTS.forEach(quest => {
+            if (quest.stat !== stat) return;
+            const progress = questProgress(quest.id);
+            const next = quest.stat === "wave"
+                ? Math.max(progress.progress, amount)
+                : Math.min(quest.target, progress.progress + amount);
+            if (next !== progress.progress) {
+                progress.progress = next;
+                changed = true;
+            }
+        });
+        if (changed) persist();
+    }
+
+    function selectTab(name) {
+        dom.tab_chassis.classList.toggle("active", name === "chassis");
+        dom.tab_upgrades.classList.toggle("active", name === "upgrades");
+        dom.tab_quests.classList.toggle("active", name === "quests");
+        dom.panel_chassis.classList.toggle("hidden", name !== "chassis");
+        dom.panel_upgrades.classList.toggle("hidden", name !== "upgrades");
+        dom.panel_quests.classList.toggle("hidden", name !== "quests");
+    }
+
+    function newRun() {
+        const s = stats();
+        run = {
+            player: { x: innerWidth / 2, y: innerHeight / 2, vx: 0, vy: 0, r: 18, hp: s.hp, shield: s.shield, maxHp: s.hp, maxShield: s.shield },
+            enemies: [], particles: [], wave: 1, score: 0, starlight: 0, spawned: 0, dashCooldown: 0, dashTime: 0, shieldDelay: 0, grab: null, combo: 0
+        };
+        spawnWave();
+    }
+    function spawnWave() {
+        const count = 3 + run.wave * 2;
+        for (let i = 0; i < count; i++) {
+            const angle = i / count * Math.PI * 2;
+            const d = Math.min(innerWidth, innerHeight) * .38;
+            run.enemies.push({ x: innerWidth / 2 + Math.cos(angle) * d, y: innerHeight / 2 + Math.sin(angle) * d, vx: 0, vy: 0, r: 13 + Math.random() * 8, hp: 1 + Math.floor(run.wave / 4), hitCooldown: 0, type: "drifter" });
+        }
+        run.spawned = count;
+        dom.hud_wave.textContent = `WAVE ${run.wave}`;
+        dom.hud_sector.textContent = ["THE GILDED ASTROLABE", "CHRONO-RING NEXUS", "CELESTIAL PENDULUM", "OBSIDIAN ECLIPTIC"][(run.wave - 1) % 4];
+    }
+
+    function dash() {
+        if (!run || run.dashCooldown > 0) return;
+        const s = stats();
+        let dx = (keys.d ? 1 : 0) - (keys.a ? 1 : 0), dy = (keys.s ? 1 : 0) - (keys.w ? 1 : 0);
+        if (!dx && !dy) { dx = Math.cos(0); dy = 0; }
+        const l = Math.hypot(dx, dy) || 1;
+        run.player.vx += dx / l * 520; run.player.vy += dy / l * 520;
+        run.dashTime = .18;
+        run.dashCooldown = s.dashCooldown;
+    }
+
+    function nearestEnemy() {
+        if (!run) return null;
+        let nearest = null, best = stats().range;
+        run.enemies.forEach(e => { const d = Math.hypot(e.x - run.player.x, e.y - run.player.y); if (d < best) { best = d; nearest = e; } });
+        return nearest;
+    }
+    function pointerDown(e) {
+        if (mode !== "playing") return;
+        pointer.down = true; pointer.x = e.clientX; pointer.y = e.clientY;
+        run.grab = nearestEnemy();
+    }
+    function pointerUp(e) {
+        if (!pointer.down || !run) return;
+        pointer.down = false;
+        if (run.grab) {
+            const dx = e.clientX - run.player.x, dy = e.clientY - run.player.y, l = Math.hypot(dx, dy) || 1;
+            run.grab.vx = dx / l * (520 * stats().throwPower); run.grab.vy = dy / l * (520 * stats().throwPower);
+            run.grab = null;
+            updateQuestProgress("throws", 1);
         }
     }
 
-    function update() {
-        // Game simulation hooks can be added here.
+    function damagePlayer(amount) {
+        if (run.player.shield > 0) { run.player.shield = Math.max(0, run.player.shield - amount); run.shieldDelay = 4; return; }
+        run.player.hp -= amount;
+        if (run.player.hp <= 0) endRun();
+    }
+    function endRun() {
+        if (mode === "gameover") return;
+        save.starlight += run.starlight;
+        save.bestScore = Math.max(save.bestScore, run.score);
+        save.bestWave = Math.max(save.bestWave, run.wave);
+        persist(); renderMenu();
+        dom.gameover_score.textContent = run.score.toLocaleString();
+        dom.gameover_wave.textContent = run.wave;
+        showScreen("gameover");
     }
 
-    function renderAstrolabeArena(width, height) {
-        if (!ctx) return;
+    function update(dt) {
+        if (mode !== "playing" || !run) return;
+        const p = run.player, s = stats();
+        let dx = (keys.d ? 1 : 0) - (keys.a ? 1 : 0), dy = (keys.s ? 1 : 0) - (keys.w ? 1 : 0);
+        const l = Math.hypot(dx, dy) || 1;
+        if (dx || dy) { p.vx += dx / l * s.speed * dt * 8; p.vy += dy / l * s.speed * dt * 8; }
+        p.vx *= .88; p.vy *= .88; p.x += p.vx * dt; p.y += p.vy * dt;
+        p.x = Math.max(p.r, Math.min(innerWidth - p.r, p.x)); p.y = Math.max(p.r, Math.min(innerHeight - p.r, p.y));
+        run.dashCooldown = Math.max(0, run.dashCooldown - dt);
+        run.dashTime = Math.max(0, run.dashTime - dt);
+        run.shieldDelay = Math.max(0, run.shieldDelay - dt);
+        if (run.shieldDelay === 0 && p.shield < p.maxShield) p.shield = Math.min(p.maxShield, p.shield + dt * .22);
 
-        ctx.clearRect(0, 0, width, height);
-
-        const centerX = width / 2;
-        const centerY = height / 2;
-
-        ctx.save();
-        ctx.translate(centerX, centerY);
-        for (const star of state.stars) {
-            const x = star.x * star.parallax;
-            const y = star.y * star.parallax;
-            if (x < -centerX || x > centerX || y < -centerY || y > centerY) continue;
-
-            ctx.globalAlpha = star.alpha;
-            ctx.fillStyle = "#d8f7ff";
-            ctx.beginPath();
-            ctx.arc(x, y, star.r, 0, Math.PI * 2);
-            ctx.fill();
+        if (run.grab) {
+            const g = run.grab, gdx = p.x - g.x, gdy = p.y - g.y, len = Math.hypot(gdx, gdy) || 1;
+            g.vx += gdx / len * 900 * dt; g.vy += gdy / len * 900 * dt;
         }
-        ctx.restore();
-        ctx.globalAlpha = 1;
+        run.enemies.forEach(e => {
+            if (e !== run.grab) { const edx = p.x - e.x, edy = p.y - e.y, l = Math.hypot(edx, edy) || 1; e.vx += edx / l * (35 + run.wave * 3) * dt; e.vy += edy / l * (35 + run.wave * 3) * dt; }
+            e.vx *= .985; e.vy *= .985; e.x += e.vx * dt; e.y += e.vy * dt;
+            if (Math.hypot(e.x - p.x, e.y - p.y) < e.r + p.r) { damagePlayer(.5); e.vx *= -.8; e.vy *= -.8; }
+            if (run.dashTime > 0 && Math.hypot(e.x - p.x, e.y - p.y) < e.r + p.r && e.hitCooldown <= 0) {
+                e.hp = 0;
+                e.hitCooldown = .35;
+                e.vx += (e.x - p.x) * 12;
+                e.vy += (e.y - p.y) * 12;
+                run.score += 25;
+            }
+        });
 
-        ctx.strokeStyle = "rgba(56, 242, 210, 0.18)";
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.arc(centerX, centerY, Math.min(width, height) * 0.38, 0, Math.PI * 2);
-        ctx.stroke();
+        for (let i = 0; i < run.enemies.length; i++) {
+            const e = run.enemies[i];
+            e.hitCooldown = Math.max(0, (e.hitCooldown || 0) - dt);
+            for (let j = i + 1; j < run.enemies.length; j++) {
+                const o = run.enemies[j];
+                const dx = o.x - e.x, dy = o.y - e.y, d = Math.hypot(dx, dy) || 1;
+                if (d < e.r + o.r) {
+                    const nx = dx / d, ny = dy / d;
+                    const overlap = e.r + o.r - d;
+                    e.x -= nx * overlap * .5; e.y -= ny * overlap * .5; o.x += nx * overlap * .5; o.y += ny * overlap * .5;
+                    const relativeSpeed = Math.abs((o.vx - e.vx) * nx + (o.vy - e.vy) * ny);
+                    if (relativeSpeed > 180 && (e.hitCooldown || 0) <= 0 && (o.hitCooldown || 0) <= 0) {
+                        e.hp = 0; o.hp = 0;
+                        e.hitCooldown = .35; o.hitCooldown = .35;
+                        run.score += 25;
+                    }
+                }
+            }
+        }
 
-        ctx.fillStyle = "rgba(232, 190, 107, 0.7)";
-        ctx.font = "12px Arial";
-        ctx.textAlign = "center";
-        ctx.fillText(SECTORS[state.sectorIndex], centerX, centerY - Math.min(width, height) * 0.38 - 16);
+        for (let i = run.enemies.length - 1; i >= 0; i--) {
+            const e = run.enemies[i];
+            const hitWall = e.x < e.r || e.x > innerWidth - e.r || e.y < e.r || e.y > innerHeight - e.r;
+            const wallSpeed = Math.hypot(e.vx, e.vy);
+            if (hitWall) {
+                e.x = Math.max(e.r, Math.min(innerWidth - e.r, e.x));
+                e.y = Math.max(e.r, Math.min(innerHeight - e.r, e.y));
+                if (wallSpeed > 180 && (e.hitCooldown || 0) <= 0) {
+                    e.hp = 0;
+                    e.hitCooldown = .35;
+                    run.score += 25;
+                }
+                e.vx *= -.8; e.vy *= -.8;
+            }
+            if (Math.hypot(e.vx, e.vy) > 620) {
+                for (let j = i - 1; j >= 0; j--) { const o = run.enemies[j]; if (o !== e && Math.hypot(e.x - o.x, e.y - o.y) < e.r + o.r) { e.hp--; o.hp--; run.score += 25; run.combo++; break; } }
+            }
+            if (e.hp <= 0) { run.enemies.splice(i, 1); run.score += 100; run.starlight += 2; run.combo++; updateQuestProgress("defeats", 1); dom.hud_combo.textContent = `x${run.combo} COMBO`; dom.hud_combo.classList.toggle("hidden", run.combo < 2); }
+        }
+        if (run.combo > 0 && run.enemies.length === 0) { run.wave++; run.combo = 0; updateQuestProgress("wave", run.wave); spawnWave(); }
+        dom.hud_wave.textContent = `WAVE ${run.wave}`;
+        dom.hud_score.textContent = run.score;
+        dom.hud_starlight.textContent = save.starlight + run.starlight;
+        updateHud();
+    }
+
+    function updateHud() {
+        if (!run) return;
+        const p = run.player;
+        dom.hud_hp_pips.innerHTML = ""; dom.hud_shield_pips.innerHTML = "";
+        for (let i = 0; i < p.maxHp; i++) { const pip = document.createElement("i"); pip.className = i < p.hp ? "pip active" : "pip"; dom.hud_hp_pips.appendChild(pip); }
+        for (let i = 0; i < p.maxShield; i++) { const pip = document.createElement("i"); pip.className = i < p.shield ? "pip shield active" : "pip shield"; dom.hud_shield_pips.appendChild(pip); }
+        const d = 1 - Math.min(1, run.dashCooldown / stats().dashCooldown); dom.hud_dash_fill.style.width = `${d * 100}%`;
     }
 
     function render() {
-        renderAstrolabeArena(window.innerWidth, window.innerHeight);
+        ctx.clearRect(0, 0, innerWidth, innerHeight);
+        ctx.fillStyle = "#060911"; ctx.fillRect(0, 0, innerWidth, innerHeight);
+        stars.forEach(s => { ctx.globalAlpha = s.a; ctx.fillStyle = "#dff"; ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.fill(); });
+        ctx.globalAlpha = 1;
+        if (!run || mode === "menu" || mode === "loading") return;
+        ctx.strokeStyle = "rgba(56,242,210,.16)";
+        ctx.beginPath(); ctx.arc(innerWidth / 2, innerHeight / 2, Math.min(innerWidth, innerHeight) * .38, 0, Math.PI * 2); ctx.stroke();
+        if (run.grab) { ctx.strokeStyle = "#38f2d2"; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(run.player.x, run.player.y); ctx.lineTo(run.grab.x, run.grab.y); ctx.stroke(); }
+        run.enemies.forEach(e => {
+            ctx.fillStyle = "#ff4d6d"; ctx.beginPath(); ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2); ctx.fill();
+            const maxHp = 1 + Math.floor(run.wave / 4);
+            ctx.fillStyle = "rgba(255,255,255,.18)";
+            ctx.fillRect(e.x - e.r, e.y - e.r - 8, e.r * 2, 3);
+            ctx.fillStyle = "#ffe19c";
+            ctx.fillRect(e.x - e.r, e.y - e.r - 8, e.r * 2 * Math.max(0, e.hp / maxHp), 3);
+        });
+        const p = run.player; ctx.fillStyle = "#38f2d2"; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = "#e8be6b"; ctx.beginPath(); ctx.arc(p.x, p.y, 5, 0, Math.PI * 2); ctx.fill();
     }
-
-    let lastTime = performance.now();
     function loop(now) {
-        const dt = Math.min(0.05, (now - lastTime) / 1000);
-        lastTime = now;
-        update(dt);
-        render();
-        requestAnimationFrame(loop);
+        const dt = Math.min(.05, (now - last) / 1000); last = now; update(dt); render(); requestAnimationFrame(loop);
     }
 
-    window.addEventListener("resize", resizeCanvas);
+    dom.tab_chassis.addEventListener("click", () => selectTab("chassis"));
+    dom.tab_upgrades.addEventListener("click", () => selectTab("upgrades"));
+    dom.tab_quests.addEventListener("click", () => selectTab("quests"));
+    dom.btn_play.addEventListener("click", () => { newRun(); showScreen("playing"); });
+    dom.btn_hud_pause.addEventListener("click", () => showScreen("paused"));
+    dom.btn_resume.addEventListener("click", () => showScreen("playing"));
+    dom.btn_pause_menu.addEventListener("click", () => showScreen("menu"));
+    dom.btn_gameover_menu.addEventListener("click", () => showScreen("menu"));
+    dom.btn_restart.addEventListener("click", () => { newRun(); showScreen("playing"); });
+    dom.btn_menu_settings.addEventListener("click", () => showScreen("settings"));
+    dom.btn_settings_back.addEventListener("click", () => showScreen("menu"));
+    ["audio", "shake", "particles"].forEach(key => {
+        dom[`setting_${key}`].checked = save.settings[key];
+        dom[`setting_${key}`].addEventListener("change", e => { save.settings[key] = e.target.checked; persist(); });
+    });
+    window.addEventListener("resize", () => { resize(); initStars(); });
+    window.addEventListener("keydown", e => { keys[e.key.toLowerCase()] = true; if (e.code === "Space") { e.preventEvent?.(); dash(); } });
+    window.addEventListener("keyup", e => { keys[e.key.toLowerCase()] = false; });
+    canvas.addEventListener("pointerdown", pointerDown);
+    canvas.addEventListener("pointerup", pointerUp);
+    canvas.addEventListener("pointercancel", () => pointer.down = false);
 
-    resizeCanvas();
-    initStars();
+    resize(); initStars(); renderMenu();
     requestAnimationFrame(loop);
-
-    setTimeout(() => {
-        if (dom.loadingBar) dom.loadingBar.style.width = "65%";
-    }, 180);
-    setTimeout(() => {
-        if (dom.loadingBar) dom.loadingBar.style.width = "100%";
-    }, 380);
+    setTimeout(() => { dom.loading_bar.style.width = "65%"; }, 180);
+    setTimeout(() => { dom.loading_bar.style.width = "100%"; }, 380);
     setTimeout(() => showScreen("menu"), 560);
 })();
