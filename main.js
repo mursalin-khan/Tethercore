@@ -1,3 +1,5 @@
+const { json } = require("stream/consumers");
+
 (() => {
     "use strict";
 
@@ -409,4 +411,4 @@
     setTimeout(() => { dom.loading_bar.style.width = "65%"; }, 180);
     setTimeout(() => { dom.loading_bar.style.width = "100%"; }, 380);
     setTimeout(() => showScreen("menu"), 560);
-})();
+})(); 
