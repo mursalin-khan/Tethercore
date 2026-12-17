@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport"
+        content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <title>TETHERCORE — Kinetic Astrolabe Arena</title>
+    <link rel="stylesheet" href="./src/styles/main.css" />
+</head>
+
+<body>
+    <div id="app">
+        <canvas id="game-canvas"></canvas>
+
+        <!-- Loading Screen -->
+        <section id="screen-loading" class="overlay active">
+            <div class="loading-box">
+                <div class="brand-emblem">
+                    <svg viewBox="0 0 64 64" width="58" height="58" aria-hidden="true">
+                        <circle cx="32" cy="32" r="27" fill="none" stroke="#e8be6b" stroke-width="2"
+                            stroke-dasharray="6 4" />
+                        <polygon points="32,10 49,32 32,54 15,32" fill="none" stroke="#38f2d2" stroke-width="2.5" />
+                        <circle cx="32" cy="32" r="6" fill="#e8be6b" />
+                    </svg>
+                </div>
+                <h1 class="brand-title">TETHERCORE</h1>
+                <p class="brand-sub">Initializing Astrolabe Systems...</p>
+                <div class="progress-track">
+                    <div id="loading-bar" class="progress-fill" style="width: 15%"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Gameplay HUD -->
+        <div id="hud" class="hud hidden">
+            <div class="hud-top">
+                <div class="hud-cluster hud-vitals">
+                    <div class="vital-row">
+                        <span class="vital-label">HULL</span>
+                        <div id="hud-hp-pips" class="pip-row"></div>
+                    </div>
+                    <div class="vital-row">
+                        <span class="vital-label">AEGIS</span>
+                        <div id="hud-shield-pips" class="pip-row"></div>
+                    </div>
+                    <div class="vital-row dash-row">
+                        <span class="vital-label">PHASE</span>
+                        <div id="hud-dash-bar" class="mini-bar">
+                            <div id="hud-dash-fill" class="mini-bar-fill"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="hud-cluster hud-center">
+                    <div id="hud-sector" class="hud-sector">THE GILDED ASTROLABE</div>
+                    <div class="hud-wave-score">
+                        <span id="hud-wave">WAVE 1</span>
+                        <span class="sep">·</span>
+                        <span id="hud-score" class="mono">0</span>
+                    </div>
+                    <div id="hud-combo" class="hud-combo hidden">x1 COMBO</div>
+                </div>
+
+                <div class="hud-cluster hud-right">
+                    <div class="starlight-pill" title="Starlight Currency">
+                        <span class="star-icon">✦</span>
+                        <span id="hud-starlight" class="mono">0</span>
+                    </div>
+                    <button id="btn-hud-pause" class="icon-btn" aria-label="Pause Game">II</button>
+                </div>
+            </div>
+
+            <!-- Boss Bar -->
+            <div id="hud-boss-wrap" class="boss-bar-wrap hidden">
+                <div class="boss-bar-header">
+                    <span id="hud-boss-name">WARDEN</span>
+                    <span id="hud-boss-shield-tag" class="boss-shield-tag hidden">SHIELDED · RIP NODES</span>
+                </div>
+                <div class="boss-bar-track">
+                    <div id="hud-boss-fill" class="boss-bar-fill"></div>
+                </div>
+            </div>
+
+            <!-- Announcements -->
+            <div id="hud-banner" class="hud-banner hidden"></div>
+
+            <!-- Touch Controls / Action Hint -->
+            <div class="hud-bottom">
+                <div id="desktop-hint" class="controls-hint">
+                    <span><b>WASD</b> Glide</span>
+                    <span><b>HOLD CLICK</b> Tether &amp; Whip</span>
+                    <span><b>RELEASE</b> Hurl / Slingshot</span>
+                    <span><b>SPACE / R-CLICK</b> Snap / Dash</span>
+                </div>
+                <button id="btn-mobile-snap" class="mobile-snap-btn hidden">SNAP / DASH</button>
+            </div>
+        </div>
+
+        <!-- Main Menu -->
+        <section id="screen-menu" class="overlay hidden">
+            <div class="menu-shell">
+                <header class="menu-header">
+                    <div class="menu-brand">
+                        <svg viewBox="0 0 64 64" width="44" height="44" aria-hidden="true">
+                            <circle cx="32" cy="32" r="27" fill="none" stroke="#e8be6b" stroke-width="2"
+                                stroke-dasharray="6 4" />
+                            <polygon points="32,10 49,32 32,54 15,32" fill="none" stroke="#38f2d2" stroke-width="2.5" />
+                            <circle cx="32" cy="32" r="6" fill="#e8be6b" />
+                        </svg>
+                        <div>
+                            <h1 class="brand-title small">TETHERCORE</h1>
+                            <p class="brand-sub">KInetic Astrolabe Arena</p>
+                        </div>
+                    </div>
+                    <div class="header-actions">
+                        <div class="starlight-pill large">
+                            <span class="star-icon">✦</span>
+                            <span id="menu-starlight" class="mono">0</span>
+                        </div>
+                        <button id="btn-menu-settings" class="btn secondary">Settings</button>
+                    </div>
+                </header>
+
+                <div class="menu-grid">
+                    <div class="panel hero-panel">
+                        <div class="hero-tag">ACTIBE CHASSIS</div>
+                        <h2 id="menu-core-name" class="core-title">VANGUARDIAN MK-I</h2>
+                        <p id="menu-core-desc" class="muted-text"></p>
+                        <div id="menu-core-perk" class="perk-badge"></div>
+
+                        <div class="hero-stats" </div>
+                        </div>
