@@ -6,7 +6,7 @@
     <meta name="viewport"
         content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <title>TETHERCORE — Kinetic Astrolabe Arena</title>
-    <link rel="stylesheet" href="./src/styles/main.css" />
+    <link rel="stylesheet" href="./styles.css" />
 </head>
 
 <body>
@@ -75,11 +75,19 @@
             <div id="hud-boss-wrap" class="boss-bar-wrap hidden">
                 <div class="boss-bar-header">
                     <span id="hud-boss-name">WARDEN</span>
-                    <span id="hud-boss-shield-tag" class="boss-shield-tag hidden">SHIELDED · RIP NODES</span>
+                    <span id="hud-boss-shield-tag" class="boss-shield-tag hidden">SHIELDED · PULL OFF GLOWING
+                        ORBS</span>
                 </div>
                 <div class="boss-bar-track">
                     <div id="hud-boss-fill" class="boss-bar-fill"></div>
                 </div>
+            </div>
+
+            <!-- Live Quest Tracker -->
+            <div id="hud-quest-box" class="hud-quest-box hidden">
+                <span class="quest-dot">◆</span>
+                <span id="hud-quest-text">Quest</span>
+                <span id="hud-quest-prog" class="mono">0/1</span>
             </div>
 
             <!-- Announcements -->
@@ -88,12 +96,12 @@
             <!-- Touch Controls / Action Hint -->
             <div class="hud-bottom">
                 <div id="desktop-hint" class="controls-hint">
-                    <span><b>WASD</b> Glide</span>
-                    <span><b>HOLD CLICK</b> Tether &amp; Whip</span>
-                    <span><b>RELEASE</b> Hurl / Slingshot</span>
-                    <span><b>SPACE / R-CLICK</b> Snap / Dash</span>
+                    <span><b>WASD</b> Move</span>
+                    <span><b>HOLD CLICK</b> Grab &amp; Spin</span>
+                    <span><b>RELEASE</b> Throw / Launch</span>
+                    <span><b>SPACE / R-CLICK</b> Dash / Yank</span>
                 </div>
-                <button id="btn-mobile-snap" class="mobile-snap-btn hidden">SNAP / DASH</button>
+                <button id="btn-mobile-snap" class="mobile-snap-btn hidden">DASH / YANK</button>
             </div>
         </div>
 
@@ -124,10 +132,9 @@
 
                 <div class="menu-grid">
                     <div class="panel hero-panel">
-                        <div class="hero-tag">ACTIBE CHASSIS</div>
-                        <h2 id="menu-core-name" class="core-title">VANGUARDIAN MK-I</h2>
-                        <p id="menu-core-desc" class="muted-text"></p>
-                        <div id="menu-core-perk" class="perk-badge"></div>
 
-                        <div class="hero-stats" </div>
-                        </div>
+
+                        <script src="./main.js"></script>
+</body>
+
+</html>

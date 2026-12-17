@@ -1,0 +1,201 @@
+:root {
+    --bg-deep: #060911;
+    --bg-panel: rgba(11, 17, 30, 0.84);
+    --bg-card: rgba(17, 25, 44, 0.78);
+    --border-gold: rgba(232, 190, 107, 0.34);
+    --border-cyan: rgba(56, 242, 210, 0.34);
+    --gold: #e8be6b;
+    --gold-bright: #ffe19c;
+    --cyan: #38f2d2;
+    --cyan-dim: rgba(56, 242, 210, 0.22);
+    --danger: #ff4d6d;
+    --text-main: #edf3ff;
+    --text-muted: #8b9bb8;
+    --font-ui: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-mono: "Cascadia Mono", "Consolas", ui-monospace, monospace;
+}
+
+* {
+    box-sizing: border-box;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+html,
+body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--bg-deep);
+    color: var(--text-main);
+    font-family: var(--font-ui);
+    touch-action: none;
+}
+
+#app {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+}
+
+#game-canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    cursor: crosshair;
+}
+
+.mono {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+}
+
+.hidden {
+    display: none !important;
+}
+
+/* Overlays */
+.overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: radial-gradient(circle at 50% 35%, rgba(16, 26, 48, 0.72), rgba(4, 6, 12, 0.92));
+    backdrop-filter: blur(8px);
+    z-index: 20;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s ease;
+}
+
+.overlay.active {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+/* Loading Screen */
+.loading-box {
+    width: min(400px, 92vw);
+    text-align: center;
+    padding: 36px 28px;
+    border-radius: 18px;
+    background: var(--bg-panel);
+    border: 1px solid var(--border-gold);
+    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.65), inset 0 0 40px rgba(232, 190, 107, 0.06);
+}
+
+.brand-emblem {
+    display: inline-flex;
+    margin-bottom: 12px;
+    animation: spinSlow 12s linear infinite;
+}
+
+@keyframes spinSlow {
+    from {
+        transform: rotate(0deg);
+    }
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+.brand-title {
+    margin: 0;
+    font-size: 2rem;
+    letter-spacing: 0.22em;
+    font-weight: 800;
+    background: linear-gradient(135deg, var(--gold-bright), var(--gold) 52%, var(--cyan));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+}
+
+.brand-title.small {
+    font-size: 1.35rem;
+    letter-spacing: 0.18em;
+}
+
+.brand-sub {
+    margin: 6px 0 0;
+    font-size: 0.85rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+}
+
+.progress-track {
+    margin-top: 22px;
+    width: 100%;
+    height: 7px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08);
+    overflow: hidden;
+}
+
+.progress-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, var(--gold), var(--cyan));
+    box-shadow: 0 0 12px var(--cyan);
+    transition: width 0.22s ease;
+}
+
+/* Main Menu */
+.menu-shell {
+    width: min(1040px, 96vw);
+    max-height: 92vh;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.menu-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 20px;
+    border-radius: 16px;
+    background: var(--bg-panel);
+    border: 1px solid var(--border-gold);
+}
+
+.menu-brand {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
+
+.header-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.menu-grid {
+    display: grid;
+    grid-template-columns: 1.05fr 1.15fr;
+    gap: 16px;
+    min-height: 0;
+}
+
+.panel {
+    background: var(--bg-panel);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 18px;
+    padding: 22px;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 20px 55px rgba(0, 0, 0, 0.45);
+}
+
+.hero-panel {
+    border-color: var(--border-gold);
+    justify-content: space-between;
+    gap: 14px;
+}
+
