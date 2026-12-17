@@ -201,7 +201,7 @@
     function newRun() {
         const s = stats();
         run = {
-            player: { x: innerWidth / 2, y: innerHeight / 2, vx: 0, vy: 0, r: 18, hp: s.hp, shield: s.shield, maxHp: s.hp, maxShield: s.shield },
+            player: { x: innerWidth / 2, y: innerHeight / 2, vx: 0, vy: 0, fx: 1, fy: 0, r: 18, hp: s.hp, shield: s.shield, maxHp: s.hp, maxShield: s.shield },
             enemies: [], particles: [], wave: 1, score: 0, starlight: 0, spawned: 0, dashCooldown: 0, dashTime: 0, shieldDelay: 0, grab: null, combo: 0
         };
         spawnWave();
@@ -216,14 +216,19 @@
         run.spawned = count;
         dom.hud_wave.textContent = `WAVE ${run.wave}`;
         dom.hud_sector.textContent = ["THE GILDED ASTROLABE", "CHRONO-RING NEXUS", "CELESTIAL PENDULUM", "OBSIDIAN ECLIPTIC"][(run.wave - 1) % 4];
+        dom.hud_banner.textContent = `WAVE ${run.wave}`;
+        dom.hud_banner.classList.remove("hidden");
+        clearTimeout(run.bannerTimer);
+        run.bannerTimer = setTimeout(() => dom.hud_banner.classList.add("hidden"), 900);
     }
 
     function dash() {
         if (!run || run.dashCooldown > 0) return;
         const s = stats();
         let dx = (keys.d ? 1 : 0) - (keys.a ? 1 : 0), dy = (keys.s ? 1 : 0) - (keys.w ? 1 : 0);
-        if (!dx && !dy) { dx = Math.cos(0); dy = 0; }
+        if (!dx && !dy) { dx = run.player.fx; dy = run.player.fy; }
         const l = Math.hypot(dx, dy) || 1;
+        run.player.fx = dx / l; run.player.fy = dy / l;
         run.player.vx += dx / l * 520; run.player.vy += dy / l * 520;
         run.dashTime = .18;
         run.dashCooldown = s.dashCooldown;
@@ -272,7 +277,7 @@
         const p = run.player, s = stats();
         let dx = (keys.d ? 1 : 0) - (keys.a ? 1 : 0), dy = (keys.s ? 1 : 0) - (keys.w ? 1 : 0);
         const l = Math.hypot(dx, dy) || 1;
-        if (dx || dy) { p.vx += dx / l * s.speed * dt * 8; p.vy += dy / l * s.speed * dt * 8; }
+        if (dx || dy) { p.fx = dx / l; p.fy = dy / l; p.vx += dx / l * s.speed * dt * 8; p.vy += dy / l * s.speed * dt * 8; }
         p.vx *= .88; p.vy *= .88; p.x += p.vx * dt; p.y += p.vy * dt;
         p.x = Math.max(p.r, Math.min(innerWidth - p.r, p.x)); p.y = Math.max(p.r, Math.min(innerHeight - p.r, p.y));
         run.dashCooldown = Math.max(0, run.dashCooldown - dt);
@@ -361,8 +366,10 @@
         ctx.strokeStyle = "rgba(56,242,210,.16)";
         ctx.beginPath(); ctx.arc(innerWidth / 2, innerHeight / 2, Math.min(innerWidth, innerHeight) * .38, 0, Math.PI * 2); ctx.stroke();
         if (run.grab) { ctx.strokeStyle = "#38f2d2"; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(run.player.x, run.player.y); ctx.lineTo(run.grab.x, run.grab.y); ctx.stroke(); }
+        if (run.dashTime > 0) { ctx.strokeStyle = "rgba(56,242,210,.65)"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(run.player.x, run.player.y, run.player.r + 8, 0, Math.PI * 2); ctx.stroke(); }
         run.enemies.forEach(e => {
-            ctx.fillStyle = "#ff4d6d"; ctx.beginPath(); ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = e.hitCooldown > 0 ? "#fff0a8" : "#ff4d6d"; ctx.beginPath(); ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2); ctx.fill();
+            if (e === run.grab) { ctx.strokeStyle = "#38f2d2"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(e.x, e.y, e.r + 6, 0, Math.PI * 2); ctx.stroke(); }
             const maxHp = 1 + Math.floor(run.wave / 4);
             ctx.fillStyle = "rgba(255,255,255,.18)";
             ctx.fillRect(e.x - e.r, e.y - e.r - 8, e.r * 2, 3);
