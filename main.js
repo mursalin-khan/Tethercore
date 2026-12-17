@@ -1,5 +1,3 @@
-const { json } = require("stream/consumers");
-
 (() => {
     "use strict";
 
@@ -400,11 +398,14 @@ const { json } = require("stream/consumers");
         dom[`setting_${key}`].addEventListener("change", e => { save.settings[key] = e.target.checked; persist(); });
     });
     window.addEventListener("resize", () => { resize(); initStars(); });
-    window.addEventListener("keydown", e => { keys[e.key.toLowerCase()] = true; if (e.code === "Space") { e.preventEvent?.(); dash(); } });
+    window.addEventListener("keydown", e => { keys[e.key.toLowerCase()] = true; if (e.code === "Space") { e.preventDefault(); dash(); } });
     window.addEventListener("keyup", e => { keys[e.key.toLowerCase()] = false; });
     canvas.addEventListener("pointerdown", pointerDown);
     canvas.addEventListener("pointerup", pointerUp);
-    canvas.addEventListener("pointercancel", () => pointer.down = false);
+    canvas.addEventListener("pointercancel", () => {
+        pointer.down = false;
+        if (run) run.grab = null;
+    });
 
     resize(); initStars(); renderMenu();
     requestAnimationFrame(loop);
