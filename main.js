@@ -7,10 +7,10 @@
     const $ = (id) => document.getElementById(id);
 
     const CHASSIS = [
-        { id: "vanguardian", name: "VANGUARDIAN MK-I", desc: "Balanced all-around chassis.", perk: "+15% throw speed", cost: 0, hp: 5, shield: 3, speed: 360, range: 420, dash: 1.5 },
-        { id: "viper", name: "VIPER-STRAND", desc: "Fast with extended tether range.", perk: "+25% range", cost: 120, hp: 4, shield: 3, speed: 430, range: 520, dash: 1.1 },
-        { id: "titan", name: "AEGIS TITAN", desc: "Armored chassis with strong yanks.", perk: "+2 hull", cost: 260, hp: 7, shield: 4, speed: 315, range: 385, dash: 1.7 },
-        { id: "chrono", name: "CHRONO-WEAVER", desc: "Heavy crash damage specialist.", perk: "+30% crash damage", cost: 450, hp: 5, shield: 4, speed: 385, range: 440, dash: 1.3 }
+        { id: "vanguardian", name: "ATLAS", desc: "Steady, dependable, and ready for close calls.", perk: "+15% throw speed", cost: 0, hp: 5, shield: 3, speed: 360, range: 420, dash: 1.5 },
+        { id: "viper", name: "NEEDLE", desc: "Quick movement and a long tether.", perk: "+25% range", cost: 120, hp: 4, shield: 3, speed: 430, range: 520, dash: 1.1 },
+        { id: "titan", name: "BULWARK", desc: "Heavy armor that takes a beating.", perk: "+2 hull", cost: 260, hp: 7, shield: 4, speed: 315, range: 385, dash: 1.7 },
+        { id: "chrono", name: "ECHO", desc: "Built around hard hits and fast recoveries.", perk: "+30% crash damage", cost: 450, hp: 5, shield: 4, speed: 385, range: 440, dash: 1.3 }
     ];
     const UPGRADES = [
         { id: "hull", name: "Extra Hull", desc: "+1 maximum hull", max: 4, cost: 45, scale: 1.65 },
@@ -19,9 +19,9 @@
         { id: "phase", name: "Faster Engines", desc: "+8% movement", max: 4, cost: 50, scale: 1.6 }
     ];
     const QUESTS = [
-        { id: "enemy_hunter", name: "Orbital Hunter", desc: "Defeat 10 enemies", target: 10, reward: 30, stat: "defeats" },
-        { id: "tether_master", name: "Tether Master", desc: "Throw 5 enemies", target: 5, reward: 25, stat: "throws" },
-        { id: "astrolabe_scout", name: "Astrolabe Scout", desc: "Reach Wave 3", target: 3, reward: 50, stat: "wave" }
+        { id: "enemy_hunter", name: "Clean Sweep", desc: "Defeat 10 enemies", target: 10, reward: 30, stat: "defeats" },
+        { id: "tether_master", name: "Tether Work", desc: "Throw 5 enemies", target: 5, reward: 25, stat: "throws" },
+        { id: "astrolabe_scout", name: "Third Round", desc: "Reach Wave 3", target: 3, reward: 50, stat: "wave" }
     ];
 
     function defaults() {
@@ -58,7 +58,7 @@
         "panel-upgrades", "panel-quests", "tab-chassis", "tab-upgrades", "tab-quests", "hud-hp-pips", "hud-shield-pips",
         "hud-dash-fill", "hud-wave", "hud-score", "hud-starlight", "hud-sector", "hud-banner", "hud-combo",
         "btn-hud-pause", "btn-resume", "btn-pause-menu", "btn-gameover-menu", "btn-restart", "btn-play",
-        "btn-menu-settings", "btn-settings-back", "gameover-score", "gameover-wave", "setting-audio", "setting-shake", "setting-particles"
+        "btn-menu-settings", "btn-settings-back", "btn-mobile-snap", "gameover-score", "gameover-wave", "setting-audio", "setting-shake", "setting-particles"
     ].map(id => [id.replaceAll("-", "_"), $(id)]));
 
     let mode = "loading";
@@ -211,11 +211,15 @@
         for (let i = 0; i < count; i++) {
             const angle = i / count * Math.PI * 2;
             const d = Math.min(innerWidth, innerHeight) * .38;
-            run.enemies.push({ x: innerWidth / 2 + Math.cos(angle) * d, y: innerHeight / 2 + Math.sin(angle) * d, vx: 0, vy: 0, r: 13 + Math.random() * 8, hp: 1 + Math.floor(run.wave / 4), hitCooldown: 0, type: "drifter" });
+            const roll = Math.random();
+            const type = run.wave >= 4 && roll > .78 ? "brute" : run.wave >= 2 && roll > .58 ? "dart" : "drifter";
+            const hp = type === "brute" ? 3 + Math.floor(run.wave / 5) : type === "dart" ? 1 : 1 + Math.floor(run.wave / 6);
+            const r = type === "brute" ? 21 : type === "dart" ? 10 : 14 + Math.random() * 6;
+            run.enemies.push({ x: innerWidth / 2 + Math.cos(angle) * d, y: innerHeight / 2 + Math.sin(angle) * d, vx: 0, vy: 0, r, hp, maxHp: hp, hitCooldown: 0, type });
         }
         run.spawned = count;
         dom.hud_wave.textContent = `WAVE ${run.wave}`;
-        dom.hud_sector.textContent = ["THE GILDED ASTROLABE", "CHRONO-RING NEXUS", "CELESTIAL PENDULUM", "OBSIDIAN ECLIPTIC"][(run.wave - 1) % 4];
+        dom.hud_sector.textContent = ["FIRST RING", "WEST CROSSTRAFFIC", "LONG ORBIT", "FINAL APPROACH"][(run.wave - 1) % 4];
         dom.hud_banner.textContent = `WAVE ${run.wave}`;
         dom.hud_banner.classList.remove("hidden");
         clearTimeout(run.bannerTimer);
@@ -232,6 +236,15 @@
         run.player.vx += dx / l * 520; run.player.vy += dy / l * 520;
         run.dashTime = .18;
         run.dashCooldown = s.dashCooldown;
+    }
+
+    function burst(x, y, color, count = 10) {
+        if (!save.settings.particles || !run) return;
+        for (let i = 0; i < count; i++) {
+            const angle = Math.random() * Math.PI * 2;
+            const speed = 60 + Math.random() * 220;
+            run.particles.push({ x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, life: .35 + Math.random() * .45, maxLife: .8, color, r: 1 + Math.random() * 2 });
+        }
     }
 
     function nearestEnemy() {
@@ -290,7 +303,11 @@
             g.vx += gdx / len * 900 * dt; g.vy += gdy / len * 900 * dt;
         }
         run.enemies.forEach(e => {
-            if (e !== run.grab) { const edx = p.x - e.x, edy = p.y - e.y, l = Math.hypot(edx, edy) || 1; e.vx += edx / l * (35 + run.wave * 3) * dt; e.vy += edy / l * (35 + run.wave * 3) * dt; }
+            if (e !== run.grab) {
+                const edx = p.x - e.x, edy = p.y - e.y, l = Math.hypot(edx, edy) || 1;
+                const pace = e.type === "brute" ? 24 + run.wave * 2 : e.type === "dart" ? 58 + run.wave * 4 : 35 + run.wave * 3;
+                e.vx += edx / l * pace * dt; e.vy += edy / l * pace * dt;
+            }
             e.vx *= .985; e.vy *= .985; e.x += e.vx * dt; e.y += e.vy * dt;
             if (Math.hypot(e.x - p.x, e.y - p.y) < e.r + p.r) { damagePlayer(.5); e.vx *= -.8; e.vy *= -.8; }
             if (run.dashTime > 0 && Math.hypot(e.x - p.x, e.y - p.y) < e.r + p.r && e.hitCooldown <= 0) {
@@ -299,6 +316,7 @@
                 e.vx += (e.x - p.x) * 12;
                 e.vy += (e.y - p.y) * 12;
                 run.score += 25;
+                burst(e.x, e.y, "#d8ff4f", 14);
             }
         });
 
@@ -339,8 +357,14 @@
             if (Math.hypot(e.vx, e.vy) > 620) {
                 for (let j = i - 1; j >= 0; j--) { const o = run.enemies[j]; if (o !== e && Math.hypot(e.x - o.x, e.y - o.y) < e.r + o.r) { e.hp--; o.hp--; run.score += 25; run.combo++; break; } }
             }
-            if (e.hp <= 0) { run.enemies.splice(i, 1); run.score += 100; run.starlight += 2; run.combo++; updateQuestProgress("defeats", 1); dom.hud_combo.textContent = `x${run.combo} COMBO`; dom.hud_combo.classList.toggle("hidden", run.combo < 2); }
+            if (e.hp <= 0) {
+                burst(e.x, e.y, e.type === "brute" ? "#ff7a45" : "#ff4967", e.type === "brute" ? 22 : 12);
+                run.enemies.splice(i, 1); run.score += e.type === "brute" ? 180 : 100; run.starlight += e.type === "brute" ? 4 : 2; run.combo++;
+                updateQuestProgress("defeats", 1); dom.hud_combo.textContent = `x${run.combo} COMBO`; dom.hud_combo.classList.toggle("hidden", run.combo < 2);
+            }
         }
+        run.particles.forEach(particle => { particle.x += particle.vx * dt; particle.y += particle.vy * dt; particle.vx *= .96; particle.vy *= .96; particle.life -= dt; });
+        run.particles = run.particles.filter(particle => particle.life > 0);
         if (run.combo > 0 && run.enemies.length === 0) { run.wave++; run.combo = 0; updateQuestProgress("wave", run.wave); spawnWave(); }
         dom.hud_wave.textContent = `WAVE ${run.wave}`;
         dom.hud_score.textContent = run.score;
@@ -363,18 +387,24 @@
         stars.forEach(s => { ctx.globalAlpha = s.a; ctx.fillStyle = "#dff"; ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.fill(); });
         ctx.globalAlpha = 1;
         if (!run || mode === "menu" || mode === "loading") return;
+        run.particles.forEach(particle => {
+            ctx.globalAlpha = Math.max(0, particle.life / particle.maxLife);
+            ctx.fillStyle = particle.color;
+            ctx.fillRect(particle.x, particle.y, particle.r, particle.r);
+        });
+        ctx.globalAlpha = 1;
         ctx.strokeStyle = "rgba(56,242,210,.16)";
         ctx.beginPath(); ctx.arc(innerWidth / 2, innerHeight / 2, Math.min(innerWidth, innerHeight) * .38, 0, Math.PI * 2); ctx.stroke();
         if (run.grab) { ctx.strokeStyle = "#38f2d2"; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(run.player.x, run.player.y); ctx.lineTo(run.grab.x, run.grab.y); ctx.stroke(); }
         if (run.dashTime > 0) { ctx.strokeStyle = "rgba(56,242,210,.65)"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(run.player.x, run.player.y, run.player.r + 8, 0, Math.PI * 2); ctx.stroke(); }
         run.enemies.forEach(e => {
-            ctx.fillStyle = e.hitCooldown > 0 ? "#fff0a8" : "#ff4d6d"; ctx.beginPath(); ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = e.hitCooldown > 0 ? "#ecebe5" : e.type === "brute" ? "#ff7a45" : e.type === "dart" ? "#54d9d1" : "#ff4967";
+            ctx.beginPath(); ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2); ctx.fill();
             if (e === run.grab) { ctx.strokeStyle = "#38f2d2"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(e.x, e.y, e.r + 6, 0, Math.PI * 2); ctx.stroke(); }
-            const maxHp = 1 + Math.floor(run.wave / 4);
             ctx.fillStyle = "rgba(255,255,255,.18)";
             ctx.fillRect(e.x - e.r, e.y - e.r - 8, e.r * 2, 3);
-            ctx.fillStyle = "#ffe19c";
-            ctx.fillRect(e.x - e.r, e.y - e.r - 8, e.r * 2 * Math.max(0, e.hp / maxHp), 3);
+            ctx.fillStyle = e.type === "brute" ? "#ffb36e" : "#ecebe5";
+            ctx.fillRect(e.x - e.r, e.y - e.r - 8, e.r * 2 * Math.max(0, e.hp / e.maxHp), 3);
         });
         const p = run.player; ctx.fillStyle = "#38f2d2"; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = "#e8be6b"; ctx.beginPath(); ctx.arc(p.x, p.y, 5, 0, Math.PI * 2); ctx.fill();
     }
@@ -393,6 +423,18 @@
     dom.btn_restart.addEventListener("click", () => { newRun(); showScreen("playing"); });
     dom.btn_menu_settings.addEventListener("click", () => showScreen("settings"));
     dom.btn_settings_back.addEventListener("click", () => showScreen("menu"));
+    dom.btn_mobile_snap.addEventListener("click", () => {
+        if (mode !== "playing" || !run) return;
+        dash();
+        const target = nearestEnemy();
+        if (target) {
+            const dx = target.x - run.player.x, dy = target.y - run.player.y;
+            const length = Math.hypot(dx, dy) || 1;
+            target.vx = dx / length * -520;
+            target.vy = dy / length * -520;
+            burst(target.x, target.y, "#54d9d1", 8);
+        }
+    });
     ["audio", "shake", "particles"].forEach(key => {
         dom[`setting_${key}`].checked = save.settings[key];
         dom[`setting_${key}`].addEventListener("change", e => { save.settings[key] = e.target.checked; persist(); });
@@ -412,4 +454,4 @@
     setTimeout(() => { dom.loading_bar.style.width = "65%"; }, 180);
     setTimeout(() => { dom.loading_bar.style.width = "100%"; }, 380);
     setTimeout(() => showScreen("menu"), 560);
-})(); 
+})();
